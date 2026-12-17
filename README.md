@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Velour
 
-## Getting Started
+Verified companion directory for Brisbane and the Gold Coast: independents and agencies,
+a verified Client Passport, and a two-way request board.
 
-First, run the development server:
+Built with Next.js (App Router), Supabase (Postgres, Auth, Storage) and Tailwind.
+
+## What's here
+
+- `supabase/migrations/` - the database: tables, privacy rules (row-level security),
+  the 5-a-day interest limit, admin review functions, private storage buckets.
+- `supabase/tests/rls.test.mjs` - 37 checks that run the real migration on an in-memory
+  Postgres and test the privacy rules as each kind of user. Run with `npm run test:db`.
+- `src/app/` - pages. Built so far: home (search and filters), companion profile,
+  agency page, agency list. Other screens show a "being built" page.
+- `src/lib/data.ts` - all data loading. With no Supabase keys set, the site runs in
+  preview mode with sample profiles.
+
+## Setting up Supabase
+
+1. Create a project at supabase.com (region: Sydney).
+2. In the project's SQL Editor, run `supabase/migrations/20261217000000_init.sql`,
+   then `supabase/migrations/20261217000100_storage.sql`.
+3. In Database > Extensions, turn on `pg_cron`, then schedule the daily clean-up:
+   `select cron.schedule('purge', '0 3 * * *', 'select public.purge_expired_conversations()');`
+4. Copy `.env.example` to `.env.local` (for local runs) or into your host's environment
+   settings, and fill in the three values from Project Settings > API.
+5. Sign up on the site, then make yourself admin in the SQL Editor:
+   `update public.accounts set role = 'admin', id_status = 'approved' where id = '<your user id>';`
+
+## Running locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm run test:db    # privacy rule checks
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
