@@ -3,6 +3,9 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { isConnected } from "@/lib/supabase/server";
 import "./globals.css";
 
+// Every page shows who is signed in, so pages are rendered per visitor, never cached.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "Velour · Verified companions in Brisbane and the Gold Coast", template: "%s · Velour" },
   description: "Browse ID-verified independents and agencies, or post a private request and let verified companions reach out.",

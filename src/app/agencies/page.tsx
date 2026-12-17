@@ -1,5 +1,3 @@
-export const revalidate = 60;
-
 import Link from "next/link";
 import { Section } from "@/components/ui";
 import { listAgencies } from "@/lib/data";

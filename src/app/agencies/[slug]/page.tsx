@@ -30,9 +30,9 @@ export default async function AgencyPage({ params }: { params: Promise<Params> }
           </div>
         </div>
         <div className="flex flex-[0_1_340px] flex-col gap-3 rounded-[20px] border border-line bg-panel p-6">
-          <ButtonLink href={`/messages/new?agency=${a.slug}`}>Message the agency</ButtonLink>
+          <ButtonLink href="/requests">Post a request</ButtonLink>
           {a.phone && <ButtonLink href={`tel:${a.phone}`} variant="outline">Call {a.phone}</ButtonLink>}
-          <p className="text-xs leading-normal text-faint">Messages need a verified Client Passport.</p>
+          <p className="text-xs leading-normal text-faint">Requests need a verified Client Passport. Set them to &ldquo;Agencies only&rdquo; to reach agencies.</p>
         </div>
       </Section>
 

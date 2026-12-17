@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ButtonLink, Pill, Section, VerifiedIcon, formatDateRange, formatPrice } from "@/components/ui";
+import { getMe } from "@/lib/auth";
 import { getCompanion } from "@/lib/data";
+import { createClient, isConnected } from "@/lib/supabase/server";
+import { toggleList } from "./actions";
 
 type Params = { slug: string };
 
@@ -19,6 +22,27 @@ export default async function CompanionPage({ params }: { params: Promise<Params
   const c = await getCompanion((await params).slug);
   if (!c) notFound();
 
+  const me = await getMe();
+  let saved = false;
+  let following = false;
+  if (isConnected && me?.role === "client") {
+    const supabase = await createClient();
+    const [s, f] = await Promise.all([
+      supabase.from("saves").select("companion_id").eq("client_id", me.id).eq("companion_id", c.id).maybeSingle(),
+      supabase.from("tour_follows").select("companion_id").eq("client_id", me.id).eq("companion_id", c.id).maybeSingle(),
+    ]);
+    saved = !!s.data;
+    following = !!f.data;
+  }
+  const toggle = (list: "save" | "follow", on: boolean, label: string) => (
+    <form action={toggleList}>
+      <input type="hidden" name="slug" value={c.slug} />
+      <input type="hidden" name="id" value={c.id} />
+      <input type="hidden" name="list" value={list} />
+      <input type="hidden" name="on" value={on ? "1" : "0"} />
+      <button type="submit" className={`min-h-12 rounded-full border px-5 text-[15px] ${on ? "border-gold text-gold-light" : "border-edge hover:border-gold"}`}>{label}</button>
+    </form>
+  );
   const status = c.touringFrom ? `Touring from ${c.touringFrom}` : c.availableNow ? "Available now" : null;
   const h2 = "mb-3 font-display text-[30px] font-medium";
 
@@ -62,8 +86,9 @@ export default async function CompanionPage({ params }: { params: Promise<Params
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={`/messages/new?to=${c.slug}`}>Message {c.displayName}</ButtonLink>
-            <ButtonLink href="/requests/new" variant="outline">Post a request</ButtonLink>
+            <ButtonLink href="/requests">Post a request</ButtonLink>
+            {toggle("save", saved, saved ? "Saved" : "Save")}
+            {toggle("follow", following, following ? "Following tours" : "Tell me when they tour")}
           </div>
 
           <div className="border-t border-line pt-6">
@@ -106,7 +131,7 @@ export default async function CompanionPage({ params }: { params: Promise<Params
             </div>
           )}
 
-          <Link href={`/report?type=companion&slug=${c.slug}`} className="text-[13px] text-faint hover:text-muted">Report this profile</Link>
+          <Link href={`/report?type=companion&id=${c.id}`} className="text-[13px] text-faint hover:text-muted">Report this profile</Link>
         </div>
       </Section>
     </>

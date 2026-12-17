@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 const db = new PGlite();
 process.on('uncaughtException', (e) => { console.error('FAILED:', e.message, e.query || ''); process.exit(1); });
 process.on('unhandledRejection', (e) => { console.error('FAILED:', e.message, e.query || ''); process.exit(1); });
-const migration = readFileSync(new URL('../migrations/20261217000000_init.sql', import.meta.url), 'utf8');
+// Storage policies need Supabase's storage schema, so that one file is not run here.
+const migrations = ['20261217000000_init.sql', '20261217000200_column_privacy.sql', '20261217000300_chat_tools.sql']
+  .map((f) => readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
 
 await db.exec(`
   create role anon nologin;
@@ -21,7 +23,7 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
 `);
-await db.exec(migration);
+for (const m of migrations) await db.exec(m);
 
 let passed = 0;
 const ok = (name) => { passed++; console.log('  ok  ' + name); };
@@ -88,13 +90,13 @@ console.log('\nCompanion profile and verification');
 await as('sienna', (tx) => tx.query(
   `insert into public.companions (account_id, display_name, slug, city, suburb, about_draft, age)
    values ($1, 'Sienna', 'sienna', 'Brisbane', 'Fortitude Valley', 'Hello', 27)`, [ids.sienna]));
-await as('sienna', (tx) => tx.query(`update public.companions set is_published = true where account_id = $1`, [ids.sienna]));
+await as('sienna', (tx) => tx.query(`update public.companions set is_published = true`));
 await as('anon', async (tx) => {
-  const r = await tx.query(`select * from public.companions`);
+  const r = await tx.query(`select slug from public.companions`);
   assert.equal(r.rows.length, 0);
   ok('a published profile stays hidden until the ID check is approved');
 });
-await fails('sienna', (tx) => tx.query(`update public.companions set about_live = 'unreviewed text' where account_id = $1`, [ids.sienna]),
+await fails('sienna', (tx) => tx.query(`update public.companions set about_live = 'unreviewed text'`),
   'a companion cannot publish their own text without review');
 await fails('sienna', (tx) => tx.query(
   `insert into public.id_checks (account_id, document_path, selfie_path) values ($1, 'someone-else/doc.jpg', 'x/selfie.jpg')`, [ids.sienna]),
@@ -117,7 +119,21 @@ await as('anon', async (tx) => {
   assert.equal(r.rows[0].about_live, 'Hello');
   ok('approved text goes live');
 });
-await as('sienna', (tx) => tx.query(`update public.companions set about_draft = 'Changed' where account_id = $1`, [ids.sienna]));
+await as('sienna', (tx) => tx.query(`update public.companions set about_draft = 'Changed'`));
+await as('sienna', async (tx) => {
+  const r = await tx.query(`select about_draft, about_status from public.my_companion_profile()`);
+  assert.equal(r.rows[0].about_draft, 'Changed');
+  ok('a companion can read their own draft and its review status');
+});
+await fails('anon', (tx) => tx.query(`select about_draft from public.companions`), 'visitors cannot read unreviewed text through the API');
+await fails('client', (tx) => tx.query(`select about_draft from public.companions`), 'signed-in users cannot read unreviewed text either');
+await fails('anon', (tx) => tx.query(`select account_id from public.companions`), "visitors cannot see a companion's private account id");
+await as('admin', async (tx) => {
+  const r = await tx.query(`select * from public.admin_pending_texts()`);
+  assert.equal(r.rows.length, 1);
+  ok('the admin review queue shows the waiting text');
+});
+await fails('client', (tx) => tx.query(`select * from public.admin_pending_texts()`), 'only admins can open the review queue');
 {
   const r = await db.query(`select about_status, about_live from public.companions where id = $1`, [siennaId]);
   assert.equal(r.rows[0].about_status, 'pending');
@@ -137,6 +153,12 @@ await as('agencyOwner', (tx) => tx.query(
   [ids.agencyOwner]));
 const agencyId = (await db.query(`select id from public.agencies`)).rows[0].id;
 await fails('agencyOwner', (tx) => tx.query(`update public.agencies set status = 'approved'`), 'an agency cannot approve itself');
+await fails('anon', (tx) => tx.query(`select owner_id from public.agencies`), "visitors cannot see an agency owner's account");
+await as('admin', async (tx) => {
+  const r = await tx.query(`select name, abn, owner_nickname from public.admin_pending_agencies()`);
+  assert.equal(r.rows[0].abn, '12345678901');
+  ok('the admin agency queue shows the ABN to check');
+});
 await fails('jade', (tx) => tx.query(
   `insert into public.companions (account_id, agency_id, agency_consent_at, display_name, slug, city) values ($1, $2, now(), 'Jade', 'jade', 'Brisbane')`,
   [ids.jade, agencyId]), 'a companion cannot attach to an agency without an invite code');
@@ -146,7 +168,7 @@ await as('agencyOwner', (tx) => tx.query(`insert into public.agency_invites (age
 const code = (await db.query(`select code from public.agency_invites`)).rows[0].code;
 await as('jade', (tx) => tx.query(`select public.join_agency($1)`, [code]));
 await fails('client', (tx) => tx.query(`select public.join_agency($1)`, [code]), 'an invite code works once, and only for companions');
-await as('jade', (tx) => tx.query(`update public.companions set is_published = true where account_id = $1`, [ids.jade]));
+await as('jade', (tx) => tx.query(`update public.companions set is_published = true`));
 await db.query(`update public.accounts set id_status = 'approved' where id in ($1, $2)`, [ids.jade, ids.agencyOwner]);
 await as('anon', async (tx) => {
   const r = await tx.query(`select slug from public.companions order by slug`);
@@ -231,12 +253,30 @@ await as('sienna', async (tx) => {
   assert.equal(r.rows[0].client_reference_count, 1);
   ok('references show on the board as a count');
 });
-await as('sienna', (tx) => tx.query(`insert into public.blocks (blocker_id, blocked_id) values ($1, $2)`, [ids.sienna, ids.client]));
+await fails('client2', (tx) => tx.query(`select public.block_conversation_partner($1)`, [convId]), "outsiders cannot block from someone else's chat");
+await fails('client', (tx) => tx.query(`select public.vouch_for_client($1)`, [convId]), 'clients cannot vouch for themselves');
+await as('sienna', (tx) => tx.query(`select public.block_conversation_partner($1)`, [convId]));
 await fails('client', (tx) => tx.query(`insert into public.messages (conversation_id, sender_id, body) values ($1, $2, 'hello?')`, [convId, ids.client]),
   'a blocked client cannot keep messaging');
 await as('sienna', async (tx) => {
   assert.equal((await tx.query(`select * from public.board_requests('Brisbane')`)).rows.length, 0);
   ok("a blocked client's requests disappear from that companion's board");
+});
+
+console.log('\nReports');
+await as('client', (tx) => tx.query(`insert into public.reports (reporter_id, target_type, target_id, reason) values ($1, 'message', $2, 'rude')`, [ids.client, convId]));
+const reportId = (await db.query(`select id from public.reports`)).rows[0].id;
+await fails('client', (tx) => tx.query(`select * from public.admin_report_messages($1)`, [reportId]), 'only admins can open a reported chat');
+await as('admin', async (tx) => {
+  const m = await tx.query(`select * from public.admin_report_messages($1)`, [reportId]);
+  assert.equal(m.rows[0].body, 'Hi Sienna');
+  const a = await tx.query(`select label from public.admin_report_accounts($1) order by label`, [reportId]);
+  assert.deepEqual(a.rows.map((x) => x.label), ['Client', 'Companion', 'Reporter']);
+  ok('an admin can read a chat only once it has been reported, and sees who is involved');
+});
+await as('admin', async (tx) => {
+  assert.equal((await tx.query(`select * from public.messages`)).rows.length, 0);
+  ok('admins cannot browse chats that have not been reported');
 });
 
 console.log('\nSuspension');

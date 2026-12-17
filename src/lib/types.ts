@@ -3,6 +3,7 @@ export type City = "Brisbane" | "Gold Coast";
 export const CITIES: City[] = ["Brisbane", "Gold Coast"];
 
 export type CompanionCard = {
+  id: string;
   slug: string;
   displayName: string;
   city: City;

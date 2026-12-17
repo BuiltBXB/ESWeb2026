@@ -5,6 +5,7 @@ import type { Agency, AgencyCard, City, Companion, CompanionCard, ShowFilter } f
 
 type PhotoRow = { storage_path: string; sort: number; status: string };
 type CompanionRow = {
+  id: string;
   slug: string;
   display_name: string;
   city: City;
@@ -16,7 +17,7 @@ type CompanionRow = {
 };
 
 const CARD_FIELDS =
-  "slug, display_name, city, suburb, available_now, available_until, agency:agencies(slug, name), photos(storage_path, sort, status)";
+  "id, slug, display_name, city, suburb, available_now, available_until, agency:agencies(slug, name), photos(storage_path, sort, status)";
 
 function todayInBrisbane() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Brisbane" }).format(new Date());
@@ -49,6 +50,7 @@ async function toCards(rows: CompanionRow[], touringFrom: Map<string, string> = 
   return rows.map((r) => {
     const first = approvedPaths(r.photos)[0];
     return {
+      id: r.id,
       slug: r.slug,
       displayName: r.display_name,
       city: r.city,

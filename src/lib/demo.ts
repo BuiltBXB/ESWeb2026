@@ -19,14 +19,14 @@ const base = {
 };
 
 export const demoCompanions: Companion[] = [
-  { ...base, slug: "sienna", displayName: "Sienna", city: "Brisbane", suburb: "Fortitude Valley", availableNow: true, agency: null },
-  { ...base, slug: "mia", displayName: "Mia", city: "Brisbane", suburb: "Brisbane CBD", availableNow: true, agency: riverside },
-  { ...base, slug: "ava", displayName: "Ava", city: "Brisbane", suburb: "New Farm", availableNow: false, agency: null, touringFrom: "Sydney" },
-  { ...base, slug: "jade", displayName: "Jade", city: "Brisbane", suburb: "South Brisbane", availableNow: true, agency: grandRoom },
-  { ...base, slug: "leo", displayName: "Leo", city: "Brisbane", suburb: "Teneriffe", availableNow: false, agency: null },
-  { ...base, slug: "isla", displayName: "Isla", city: "Brisbane", suburb: "Spring Hill", availableNow: true, agency: null },
-  { ...base, slug: "chloe", displayName: "Chloe", city: "Brisbane", suburb: "South Brisbane", availableNow: false, agency: grandRoom },
-  { ...base, slug: "ruby", displayName: "Ruby", city: "Gold Coast", suburb: "Surfers Paradise", availableNow: true, agency: null },
+  { ...base, id: "sienna", slug: "sienna", displayName: "Sienna", city: "Brisbane", suburb: "Fortitude Valley", availableNow: true, agency: null },
+  { ...base, id: "mia", slug: "mia", displayName: "Mia", city: "Brisbane", suburb: "Brisbane CBD", availableNow: true, agency: riverside },
+  { ...base, id: "ava", slug: "ava", displayName: "Ava", city: "Brisbane", suburb: "New Farm", availableNow: false, agency: null, touringFrom: "Sydney" },
+  { ...base, id: "jade", slug: "jade", displayName: "Jade", city: "Brisbane", suburb: "South Brisbane", availableNow: true, agency: grandRoom },
+  { ...base, id: "leo", slug: "leo", displayName: "Leo", city: "Brisbane", suburb: "Teneriffe", availableNow: false, agency: null },
+  { ...base, id: "isla", slug: "isla", displayName: "Isla", city: "Brisbane", suburb: "Spring Hill", availableNow: true, agency: null },
+  { ...base, id: "chloe", slug: "chloe", displayName: "Chloe", city: "Brisbane", suburb: "South Brisbane", availableNow: false, agency: grandRoom },
+  { ...base, id: "ruby", slug: "ruby", displayName: "Ruby", city: "Gold Coast", suburb: "Surfers Paradise", availableNow: true, agency: null },
 ];
 
 export const demoAgencies: (AgencyCard & { about: string | null; phone: string | null })[] = [
